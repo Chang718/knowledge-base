@@ -1,14 +1,14 @@
 """
 项目日志工具类
-基于loguru实现，支持.env配置控制台/文件双输出，自动生成logs/app_年月日.log
+基于 loguru 实现，支持 .env 配置控制台/文件双输出，自动生成 logs/app_年月日.log
 特性：
-1. 配置驱动：通过.env开关输出、修改日志级别
-2. 自动路径：文件日志默认输出到 项目根/logs/app_YYYYMMDD.log
+1. 配置驱动：通过 .env 开关输出、修改日志级别
+2. 自动路径：文件日志默认输出到 项目根 /logs/app_YYYYMMDD.log
 3. 自动清理：按配置保留日志，自动删除过期文件
-4. 中文友好：utf-8编码，彻底解决中文乱码
+4. 中文友好：utf-8 编码，彻底解决中文乱码
 5. 异步安全：开启异步入队，支持多线程/异步场景，避免日志错乱
 6. 开箱即用：项目所有模块直接导入logger即可使用
-7. 位置终极精准：穿透loguru内部+工具类自身，完美显示业务模块实际调用位置
+7. 位置终极精准：穿透 loguru 内部+工具类自身，完美显示业务模块实际调用位置
 """
 import sys
 import inspect
@@ -17,7 +17,7 @@ import os
 from dotenv import load_dotenv
 from loguru import logger
 
-# -------------------------- 第一步：加载.env配置文件 --------------------------
+# -------------------------- 第一步：加载 .env 配置文件 --------------------------
 load_dotenv()
 
 # -------------------------- 第二步：读取.env配置（带默认值，防止配置缺失） --------------------------
@@ -46,16 +46,16 @@ LOG_FORMAT = (
 def init_logger():
     """
     初始化全局日志配置
-    1. 移除loguru默认控制台输出（避免重复打印）
-    2. 根据.env配置开启/关闭控制台输出
-    3. 根据.env配置开启/关闭文件输出（自动创建logs文件夹）
+    1. 移除 loguru 默认控制台输出（避免重复打印）
+    2. 根据 .env 配置开启/关闭控制台输出
+    3. 根据 .env 配置开启/关闭文件输出（自动创建 logs 文件夹）
     4. 配置日志格式、级别、分割、保留策略
-    :return: 配置完成的loguru logger实例
+    :return: 配置完成的 loguru logger 实例
     """
-    # 1. 移除loguru默认的控制台输出
+    # 1. 移除 loguru 默认的控制台输出
     logger.remove()
 
-    # 2. 配置控制台输出（若.env开启）
+    # 2. 配置控制台输出（若 .env 开启）
     if LOG_CONSOLE_ENABLE:
         logger.add(
             sink=sys.stdout,
@@ -65,7 +65,7 @@ def init_logger():
             enqueue=True
         )
 
-    # 3. 配置文件输出（若.env开启）
+    # 3. 配置文件输出（若 .env 开启）
     if LOG_FILE_ENABLE:
         LOG_DIR.mkdir(parents=True, exist_ok=True)
         logger.add(
@@ -83,14 +83,14 @@ def init_logger():
     return logger
 
 
-# -------------------------- 第六步：初始化并终极修正全局logger --------------------------
+# -------------------------- 第六步：初始化并终极修正全局 logger --------------------------
 base_logger = init_logger()
 
 
 def fix_log_position(record):
     """遍历调用栈，跳过loguru内部帧+工具类自身帧，提取业务代码实际调用位置"""
     for frame in inspect.stack():
-        # 终极过滤：排除loguru内部 + 排除工具类logger.py自身，直接定位业务模块
+        # 终极过滤：排除 loguru 内部 + 排除工具类 logger.py 自身，直接定位业务模块
         if ("_logger.py" in frame.filename or frame.function == "_log") or "logger.py" in frame.filename:
             continue
         # 更新日志字段为业务代码实际位置
@@ -102,7 +102,7 @@ def fix_log_position(record):
         break
 
 
-# 应用终极修复，导出全局可用的logger
+# 应用终极修复，导出全局可用的 logger
 logger = base_logger.patch(fix_log_position)
 
 from functools import wraps
@@ -122,14 +122,14 @@ def node_log(node_name: str):
         def wrapper(state, *args, **kwargs):
             trace_id = _trace_id(state)
             start_ts = time.time()
-            logger.info(f"[{node_name}] 节点开始，追踪ID={trace_id}")
+            logger.info(f"[{node_name}] 节点开始，追踪 ID={trace_id}")
             try:
                 result = func(state, *args, **kwargs)
                 cost_ms = int((time.time() - start_ts) * 1000)
-                logger.info(f"[{node_name}] 节点完成，追踪ID={trace_id}，耗时={cost_ms}ms")
+                logger.info(f"[{node_name}] 节点完成，追踪 ID={trace_id}，耗时={cost_ms}ms")
                 return result
             except Exception:
-                logger.exception(f"[{node_name}] 节点异常，追踪ID={trace_id}")
+                logger.exception(f"[{node_name}] 节点异常，追踪 ID={trace_id}")
                 raise
 
         return wrapper
@@ -169,7 +169,7 @@ if __name__ == '__main__':
     logger.debug("【调试】进入主程序入口，开始初始化日志")
 
     # 【info】正常流程日志，记录程序运行状态
-    logger.info("【信息】logger.py内部调用（仅测试，业务模块调用会显示正确文件名）")
+    logger.info("【信息】logger.py 内部调用（仅测试，业务模块调用会显示正确文件名）")
 
     print(f"日志文件输出路径：{LOG_FILE_PATH}")
 
@@ -177,9 +177,9 @@ if __name__ == '__main__':
     logger.warning("【警告】未读取到自定义配置，使用默认配置")
 
     # 【error】当前功能出错，程序不会崩溃，但业务失败
-    logger.error("【错误】logger.py内部调用（仅测试，业务模块调用会显示正确文件名）")
+    logger.error("【错误】logger.py 内部调用（仅测试，业务模块调用会显示正确文件名）")
 
-    # 【exception】必须在except里，自动打印完整异常堆栈（定位bug用）
+    # 【exception】必须在 except 里，自动打印完整异常堆栈（定位 bug 用）
     try:
         result = 10 / 0
         logger.info(f"【信息】业务计算结果：{result}")

@@ -8,7 +8,7 @@ from .sse_utils import push_to_session
 # 内存态任务追踪（单进程）
 # ---------------------------
 # key: task_id
-# value: 节点名列表（原始英文/节点ID）
+# value: 节点名列表（原始英文/节点 ID）
 _tasks_running_list: Dict[str, List[str]] = {}
 _tasks_done_list: Dict[str, List[str]] = {}
 
@@ -30,8 +30,8 @@ TASK_STATUS_FAILED = "failed"
 _NODE_NAME_TO_CN: Dict[str, str] = {
     "upload_file": "开始上传文件",
     "node_entry": "检查文件",
-    "node_pdf_to_md": "PDF转Markdown",
-    "node_md_img": "Markdown图片处理",
+    "node_pdf_to_md": "PDF 转 Markdown",
+    "node_md_img": "Markdown 图片处理",
     "node_item_name_recognition": "主体名称识别",
     "node_document_split": "文档切分",
     "node_bge_embedding": "向量生成",
@@ -46,7 +46,7 @@ _NODE_NAME_TO_CN: Dict[str, str] = {
     "node_rrf": "倒排融合",
     "node_web_search_mcp": "网络搜索",
     "node_search_embedding": "切片搜索",
-    "node_search_embedding_hyde": "切片搜索(假设性文档)",
+    "node_search_embedding_hyde": "切片搜索 (假设性文档)",
     "node_multi_search": "多路搜索",
     "node_query_kg": "查询知识图谱",
     "node_join": "多路搜索合并",
@@ -70,11 +70,11 @@ def _to_cn(node_name: str) -> str:
 
 def add_running_task(task_id: str, node_name: str, is_stream: bool = False) -> None:
     """
-    添加“正在运行”的节点任务。
+    添加 “正在运行” 的节点任务。
 
     参数：
-    - task_id: 任务ID
-    - node_name: 节点名称(节点ID)
+    - task_id: 任务 ID
+    - node_name: 节点名称 (节点 ID)
     """
     _ensure_task(task_id)
     running = _tasks_running_list[task_id]
@@ -88,13 +88,13 @@ def add_running_task(task_id: str, node_name: str, is_stream: bool = False) -> N
 
 def add_done_task(task_id: str, node_name: str, is_stream: bool = False) -> None:
     """
-    添加“已完成”的节点任务。
+    添加 “已完成” 的节点任务。
 
-    注意：添加已完成任务时，会把同名的“正在运行”任务删除。
+    注意：添加已完成任务时，会把同名的 “正在运行” 任务删除。
 
     参数：
-    - task_id: 任务ID
-    - node_name: 节点名称(节点ID)
+    - task_id: 任务 ID
+    - node_name: 节点名称 (节点 ID)
     """
     _ensure_task(task_id)
 
@@ -132,7 +132,7 @@ def get_task_status(task_id: str) -> str:
     获取当前任务状态。
 
     参数：
-    - task_id: 任务ID
+    - task_id: 任务 ID
 
     返回：
     - str: 状态名称；如果未设置过则返回空字符串
@@ -166,7 +166,7 @@ def update_task_status(task_id: str, status_name: str, push_queue: bool = False)
     更新任务状态。
 
     参数：
-    - task_id: 任务ID
+    - task_id: 任务 ID
     - status_name: 状态名称（字符串）
     """
     _tasks_status[task_id] = status_name
