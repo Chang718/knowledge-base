@@ -11,6 +11,7 @@ from app.rag.import_.config import MINERU_MODEL_VERSION, MINERU_DOWNLOAD_TIMEOUT
 from app.shared.runtime.logger import logger, PROJECT_ROOT
 from app.infra.config.providers import infra_config
 import requests
+import shutil  # shell util    linux 工具
 
 
 def validates_pdf_paths(state: ImportGraphState) -> tuple[Path, Path]:
@@ -218,6 +219,87 @@ def poll_mineru_zip_url(batch_id: str) -> str:
             continue
 
 
+def download_and_extract_md(zip_file_url: str, local_dir_obj: Path, stem: str) -> str:
+    # 7.1 向指定的 zip 下载地址发起请求 (get) 响应字节数据 (运行内存)
+    response = requests.get(zip_file_url, timeout=MINERU_DOWNLOAD_TIMEOUT_SECONDS)
+    status_code = response.status_code
+    if status_code != 200:
+        logger.error(f"从: {zip_file_url} 下载文件出现网络异常, 状态码为: {status_code}, 业务无法继续, 提前终止!!")
+        raise RuntimeError(
+            f"从: {zip_file_url} 下载文件出现网络异常, 状态码为: {status_code}, 业务无法继续, 提前终止!!")
+
+    # 7.2 创建一个存储 zip 数据的文件 output / stem_result.zip
+    zip_file_obj: Path = local_dir_obj / f"{stem}_result.zip"
+
+    # 7.3 将字节数据写到 zip 的文件中 (write_bytes(data))
+    data = response.content  # json() -> MinerU json 字符串    .text 接口 普通字符串 "我爱你中国!"     .content 接口 返回的自己数据 文件
+    zip_file_obj.write_bytes(data=data)
+
+    # 7.4 判断文件地址是否存在 output / stem
+    zip_file_dir: Path = local_dir_obj / stem
+
+    # 7.5 存在先清空, 删除
+    if zip_file_dir.is_dir():
+        # 清空 本身和内容都清空
+        shutil.rmtree(zip_file_dir)  # 递归删除  删除自己内部的文件, 删除自己本身
+
+    # 7.6 真实创建对应的文件夹 output / stem
+    zip_file_dir.mkdir(parents=True, exist_ok=True)
+
+    # 7.7 zip 文件解压到对应输出文件夹
+    # 参数 1: 要解压的文件 Path 对象或者字符串对象
+    # 参数 2: 要解压到哪个文件夹地址 不要指定解压类型, 自动识别
+    shutil.unpack_archive(zip_file_obj, zip_file_dir)
+    # 参数 1: 压缩后的文件名 info
+    # 参数 2: 压缩后的格式   zip
+    # 参数 3: 压缩哪个文件夹
+    # shutil.make_archive()
+
+    # 7.8 检查输出文件夹中是否存在 Markdown 文件 没有 -> 终止业务
+    # 思路 1: 文件夹的文件都拿出来, 比较后缀名   List[Path] = Path.iterdir() -> 获取文件夹下的所有文件或者文件夹 [不嵌套获取 3]
+    # 思路 2: 获取文件夹下指定的文件类型   Path.glob("*.md") -> full.md / r -> 递归 ** / glob(*.md) full.md / xx.md
+    md_list: list[Path] = list(zip_file_dir.rglob("*.md"))
+    # zip_file_dir.glob("*.md")
+    if not md_list:
+        logger.error(f"已经将文件解压到了 {local_dir_obj} 文件夹, 但是内部没有 Markdown 文件, 业务无继续, 提前终止!!")
+        raise RuntimeError(
+            f"已经将文件解压到了 {local_dir_obj} 文件夹, 但是内部没有 Markdown 文件, 业务无继续, 提前终止!!")
+
+    # 7.9 检查 Markdown 文件是否叫 stem.md, 是直接返回即可 Path -> str
+    for md_file in md_list:
+        if md_file.stem == stem:  # 解压的名字直接等于原文件名
+            logger.info(f"解压后直接存在原文件名 ({md_file.name}) 对应的 Markdown 文件, 无需重命名, 直接返回即可!")
+            return str(md_file)
+
+    # 7.10 再检查叫不叫 full.md -> 重命名 -> 新地址返回
+    target_md_obj: Path | None = None
+    for md_file in md_list:
+        if md_file.stem == "full":
+            target_md_obj = md_file
+            break
+    if target_md_obj:
+        # 找到了 full.md   写重命名规则
+        # full.md / stem.md
+        # Path  rename - 剪切     删除原文件 -> 新文件
+        # 注意: 返回值才是修改后的地址
+        """
+         问题: Markdown 没了下载的文件中没了, 跑到了 nodes 下面 (node_pdf_to_md 所在的文件夹)
+         解释: rename(f"hak180使用手册.md") 使用的相对地址, 相对的不是原文件, 是执行文件所在的文件夹
+         解决: 绝对地址   新的目标绝对地址 = 要修改文件的绝对地址对象.with_name(要修改的目标文件名) 修改某个路径的文件名 绝对地址 .../full.md -> 绝对地址 .../xxx.md
+        """
+        # xxx/xx/xx/烫金机.md = xxx/xx/xx/full.md = 烫金机.md
+        new_target_md_obj: Path = target_md_obj.with_name(f"{stem}.md")
+        new_md_obj: Path = target_md_obj.rename(new_target_md_obj)
+        logger.info(f"已经完成 full.md 重命名, 新的文件地址为: {new_md_obj}~")
+        return str(new_md_obj)
+    else:
+        # 7.11 终止业务
+        logger.error(
+            f"解压后的文件夹中存在 {len(md_list)} 个 Markdown 文件, 但是没有叫原文件名 {stem}/full.md 文件, 也无法确定哪个文件, 业务无法继续, 提前终止!!")
+        raise RuntimeError(
+            f"解压后的文件夹中存在 {len(md_list)} 个 Markdown 文件, 但是没有叫原文件名 {stem}/full.md 文件, 也无法确定哪个文件, 业务无法继续, 提前终止!!")
+
+
 def parse_pdf_to_markdown(state: ImportGraphState) -> ImportGraphState:
     # 1. 进行参数合理性校验
     pdf_path_obj, local_dir_obj = validates_pdf_paths(state)
@@ -230,5 +312,11 @@ def parse_pdf_to_markdown(state: ImportGraphState) -> ImportGraphState:
 
     # 4. 轮询获取解析结果
     full_zip_url: str = poll_mineru_zip_url(batch_id)
+
+    # 5. 下载并解压和重命名文件
+    md_path: str = download_and_extract_md(full_zip_url, local_dir_obj, pdf_path_obj.stem)
+
+    # 6. 更新state md_path
+    state["md_path"] = md_path
 
     return state
